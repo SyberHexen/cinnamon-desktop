@@ -31,5 +31,10 @@
       <summary>Overamplification</summary>
       <description>Allows the volume to exceed 100%, with reduced sound quality.</description>
     </key>
+    <key name="hidden-devices" type="as">
+      <default>[]</default>
+      <summary>Devices hidden from the sound menu</summary>
+      <description>Sound devices that the sound applet does not list, as "origin:port name", or "origin::stream name" for a device without ports (a virtual or network sink, whose origin is empty). The active device is always listed.</description>
+    </key>
   </schema>
 </schemalist>
