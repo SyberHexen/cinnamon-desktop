@@ -36,5 +36,10 @@
       <summary>Microphone overamplification</summary>
       <description>Allows the microphone volume to exceed 100%. This raises the recorded level using software gain, which also amplifies background noise and may cause clipping.</description>
     </key>
+    <key name="hidden-devices" type="as">
+      <default>[]</default>
+      <summary>Devices hidden from the sound menu</summary>
+      <description>Sound devices that the sound applet does not list, as "card description:port name". The active device is always listed.</description>
+    </key>
   </schema>
 </schemalist>
