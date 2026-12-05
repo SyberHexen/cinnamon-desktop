@@ -2036,6 +2036,24 @@ update_ui_device_on_port_added (GvcMixerControl  *control,
                  available);
 }
 
+/*
+ * HDMI and DisplayPort ports carry the name of the connected display (from its ELD) as the
+ * product name. Show it, so outputs on different screens can be told apart.
+ */
+static char *
+card_port_human_name (const pa_card_port_info *port)
+{
+        const char *display = NULL;
+
+        if (port->type == PA_DEVICE_PORT_TYPE_HDMI && port->available != PA_PORT_AVAILABLE_NO)
+                display = pa_proplist_gets (port->proplist, PA_PROP_DEVICE_PRODUCT_NAME);
+
+        if (display == NULL || *display == '\0')
+                return g_strdup (port->description);
+
+        return g_strdup_printf ("%s (%s)", port->description, display);
+}
+
 static void
 update_ui_device_on_port_changed (GvcMixerControl   *control,
                                   GvcMixerCardPort  *card_port,
@@ -2074,6 +2092,10 @@ update_ui_device_on_port_changed (GvcMixerControl   *control,
                                  is_output);
 
                         card_port->available = new_port_info->available;
+
+                        g_free (card_port->human_port);
+                        card_port->human_port = card_port_human_name (new_port_info);
+                        g_object_set (G_OBJECT (device), "description", card_port->human_port, NULL);
 
                         g_list_free (card_port->profiles);
                         card_port->profiles = determine_profiles_for_port (new_port_info, card_profiles);
@@ -2688,7 +2710,7 @@ update_card (GvcMixerControl      *control,
 
                         card_port = g_new0 (GvcMixerCardPort, 1);
                         card_port->port = g_strdup (port->name);
-                        card_port->human_port = g_strdup (port->description);
+                        card_port->human_port = card_port_human_name (port);
                         card_port->priority = port->priority;
                         card_port->available = port->available;
                         card_port->direction = port->direction;
