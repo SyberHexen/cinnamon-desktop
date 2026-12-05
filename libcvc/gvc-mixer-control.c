@@ -2036,6 +2036,24 @@ update_ui_device_on_port_added (GvcMixerControl  *control,
                  available);
 }
 
+/*
+ * HDMI and DisplayPort ports carry the name of the connected display (from its ELD) as the
+ * product name. Show it, so outputs on different screens can be told apart.
+ */
+static char *
+card_port_human_name (const pa_card_port_info *port)
+{
+        const char *display = NULL;
+
+        if (port->type == PA_DEVICE_PORT_TYPE_HDMI && port->available != PA_PORT_AVAILABLE_NO)
+                display = pa_proplist_gets (port->proplist, PA_PROP_DEVICE_PRODUCT_NAME);
+
+        if (display == NULL || *display == '\0')
+                return g_strdup (port->description);
+
+        return g_strdup_printf ("%s (%s)", port->description, display);
+}
+
 static void
 update_ui_device_on_port_changed (GvcMixerControl   *control,
                                   GvcMixerCardPort  *card_port,
@@ -2063,6 +2081,8 @@ update_ui_device_on_port_changed (GvcMixerControl   *control,
                         device_card == card) {
                         gboolean was_available;
                         gboolean is_available;
+                        gboolean renamed;
+                        gchar *human_port;
                         const GList *card_profiles = gvc_mixer_card_get_profiles (card);
 
                         was_available = card_port->available != PA_PORT_AVAILABLE_NO;
@@ -2074,6 +2094,12 @@ update_ui_device_on_port_changed (GvcMixerControl   *control,
                                  is_output);
 
                         card_port->available = new_port_info->available;
+
+                        human_port = card_port_human_name (new_port_info);
+                        renamed = g_strcmp0 (human_port, card_port->human_port) != 0;
+                        g_free (card_port->human_port);
+                        card_port->human_port = human_port;
+                        g_object_set (G_OBJECT (device), "description", card_port->human_port, NULL);
 
                         g_list_free (card_port->profiles);
                         card_port->profiles = determine_profiles_for_port (new_port_info, card_profiles);
@@ -2088,6 +2114,29 @@ update_ui_device_on_port_changed (GvcMixerControl   *control,
                                                          : signals[is_available ? INPUT_ADDED : INPUT_REMOVED],
                                                0,
                                                gvc_mixer_ui_device_get_id (device));
+                        } else if (is_available && renamed) {
+                                /* A new name (the display's, from its ELD, comes after
+                                 * the port is available) or another display on it:
+                                 * listed anew, as the lists read it when added */
+                                g_signal_emit (G_OBJECT (control),
+                                               signals[is_output ? OUTPUT_REMOVED : INPUT_REMOVED],
+                                               0,
+                                               gvc_mixer_ui_device_get_id (device));
+                                g_signal_emit (G_OBJECT (control),
+                                               signals[is_output ? OUTPUT_ADDED : INPUT_ADDED],
+                                               0,
+                                               gvc_mixer_ui_device_get_id (device));
+
+                                /* ... and still the active one, if it was */
+                                GvcMixerStream *default_stream = is_output ?
+                                        gvc_mixer_control_get_default_sink (control) :
+                                        gvc_mixer_control_get_default_source (control);
+                                if (default_stream != NULL &&
+                                    gvc_mixer_control_lookup_device_from_stream (control, default_stream) == device)
+                                        g_signal_emit (G_OBJECT (control),
+                                                       signals[is_output ? ACTIVE_OUTPUT_UPDATE : ACTIVE_INPUT_UPDATE],
+                                                       0,
+                                                       gvc_mixer_ui_device_get_id (device));
                         }
                }
                g_free (device_port_name);
@@ -2688,7 +2737,7 @@ update_card (GvcMixerControl      *control,
 
                         card_port = g_new0 (GvcMixerCardPort, 1);
                         card_port->port = g_strdup (port->name);
-                        card_port->human_port = g_strdup (port->description);
+                        card_port->human_port = card_port_human_name (port);
                         card_port->priority = port->priority;
                         card_port->available = port->available;
                         card_port->direction = port->direction;
