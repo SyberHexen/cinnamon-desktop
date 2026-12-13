@@ -41,5 +41,10 @@
       <summary>Devices hidden from the sound menu</summary>
       <description>Sound devices that the sound applet does not list, as "origin:port name", or "origin::stream name" for a device without ports (a virtual or network sink, whose origin is empty). The active device is always listed.</description>
     </key>
+    <key name="combined-outputs" type="a(sa(sdb))">
+      <default>[]</default>
+      <summary>Combined outputs</summary>
+      <description>Groups of output devices that play the same sound at once. Each group has an id, which names its sink "cinnamon_combined_ID", and its members: the device, as "origin:port name", or "origin::sink name" for a device without ports (a virtual or network sink, whose origin is empty), its volume (1.0 is 100%) and whether it is muted.</description>
+    </key>
   </schema>
 </schemalist>
